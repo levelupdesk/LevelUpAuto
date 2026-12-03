@@ -19,7 +19,10 @@ const formSchema = z.object({
   notes: z.string().optional(),
 });
 
-type FormValues = z.infer<typeof formSchema>;
+// z.coerce fields have an `unknown` input type, so react-hook-form needs the
+// schema's input and output types separately (resolvers v5).
+type FormInput = z.input<typeof formSchema>;
+type FormValues = z.output<typeof formSchema>;
 
 export default function BookAppointment() {
   const [, setLocation] = useLocation();
@@ -32,7 +35,7 @@ export default function BookAppointment() {
   const searchParams = new URLSearchParams(window.location.search);
   const defaultServiceId = searchParams.get("service") ? parseInt(searchParams.get("service")!) : 0;
 
-  const form = useForm<FormValues>({
+  const form = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       customerName: "",
