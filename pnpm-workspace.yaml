@@ -64,6 +64,7 @@ overrides:
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-arm64-msvc': '-'
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc': '-'
   esbuild: 0.28.1
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.2
   image-size: 2.0.3
   decode-uri-component: 0.5.1
   '@babel/core@>=7.0.0 <7.29.6': ^7.29.6
