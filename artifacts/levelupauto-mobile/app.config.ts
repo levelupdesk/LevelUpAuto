@@ -71,7 +71,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
       ["@bacons/apple-targets", appleTeamId ? { appleTeamId } : {}],
+      "./plugins/with-ble-obd",
       "./plugins/strip-unused-permissions",
+      "./plugins/without-remote-push",
     ],
     experiments: {
       typedRoutes: true,

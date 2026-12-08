@@ -46,6 +46,9 @@ jobs:
       - name: Typecheck
         run: pnpm --filter @workspace/levelupauto-mobile run typecheck
 
+      - name: Test
+        run: pnpm --filter @workspace/levelupauto-mobile run test
+
   build:
     name: EAS Build
     runs-on: ubuntu-latest

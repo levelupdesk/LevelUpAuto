@@ -5,7 +5,12 @@ export default function TabOneScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>LevelUpAuto</Text>
       <Text style={styles.text}>
-        Apple companion for your vehicle. iPhone, iPad, Watch, and widgets share this app.
+        Diagnostics shows live engine data and fault codes. Open that tab to use demo mode without an
+        adapter.
+      </Text>
+      <Text style={styles.text}>
+        Readings stay on this phone. There is no tracking and no account. This app never controls the
+        vehicle.
       </Text>
     </View>
   );

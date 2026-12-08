@@ -37,6 +37,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @workspace/levelupauto-mobile run lint
       - run: pnpm --filter @workspace/levelupauto-mobile run typecheck
+      - run: pnpm --filter @workspace/levelupauto-mobile run test
 
   build-web:
     name: Build Web Apps

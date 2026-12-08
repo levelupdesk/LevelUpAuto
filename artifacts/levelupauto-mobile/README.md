@@ -28,6 +28,16 @@ pnpm --filter @workspace/levelupauto-mobile run doctor
 
 The generated React Query client in `lib/api-client-react` is not a dependency of this app yet. That package is also used by the web apps, which resolve React 19.3. Expo SDK 54 requires React 19.1.0, and linking the client pulls a second React into the native tree. Wire it up when the mobile screens call the API and the client can be built against 19.1.0.
 
+## Diagnostics
+
+The Diagnostics tab reads RPM, speed, coolant temperature, battery voltage, and fuel level, plus stored and pending fault codes. It starts in demo mode so the app is usable with no adapter. Bluetooth (ELM327-style, `react-native-ble-plx`) is available in a development or store build. Expo Go does not include that native module, and the screen stays on demo mode there.
+
+While speed is at least 1 km/h, the screen is glanceable and has no controls. The app never controls the vehicle. Alerts are local notifications only. Readings stay on the device.
+
+```bash
+pnpm --filter @workspace/levelupauto-mobile run test
+```
+
 ## Owner setup
 
 These values are not in the repo. The Apple Team ID, the App Store Connect app ID, and the EAS project ID have to be created by the account owner and stored as secrets.
