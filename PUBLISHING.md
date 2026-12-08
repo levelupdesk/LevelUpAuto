@@ -100,8 +100,8 @@ Release to the App Store by choosing the tested build in App Store Connect and s
 
 | Workflow | Triggers | What it does |
 |----------|----------|--------------|
-| `ci.yml` | Push to main/develop, PRs | TypeScript, mobile lint and typecheck, web builds, security audit |
-| `eas-build.yml` | Push to main (mobile changes) or manual | Lint, typecheck, EAS build. Production iOS builds upload to TestFlight only. App Review stays manual. |
+| `ci.yml` | Push to main/develop, PRs | TypeScript, mobile lint, typecheck, and tests, web builds, critical dependency audit, and gitleaks secret scan |
+| `eas-build.yml` | Push to main (mobile changes) or manual | Lint, typecheck, test, then EAS build. Production iOS builds upload to TestFlight only. App Review stays manual. |
 
 ### GitLab CI (`.gitlab-ci.yml`)
 
