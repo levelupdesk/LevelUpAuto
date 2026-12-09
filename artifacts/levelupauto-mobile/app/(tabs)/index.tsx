@@ -3,8 +3,15 @@ import { StyleSheet, Text, View } from "react-native";
 export default function TabOneScreen() {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Replit Agent is building...</Text>
-      <Text style={styles.text}>Your app will appear here once it's ready.</Text>
+      <Text style={styles.title}>LevelUpAuto</Text>
+      <Text style={styles.text}>
+        Diagnostics shows live engine data and fault codes. Open that tab to use demo mode without an
+        adapter.
+      </Text>
+      <Text style={styles.text}>
+        Readings stay on this phone. There is no tracking and no account. This app never controls the
+        vehicle.
+      </Text>
     </View>
   );
 }
