@@ -29,6 +29,22 @@ jobs:
       - run: cd artifacts/api-server && npx tsc --noEmit
       - run: cd artifacts/alset-web && npx tsc --noEmit
 
+  mobile:
+    timeout-minutes: 20
+    name: Mobile lint and typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @workspace/levelupauto-mobile run lint
+      - run: pnpm --filter @workspace/levelupauto-mobile run typecheck
+      - run: pnpm --filter @workspace/levelupauto-mobile run test
+
   build-web:
     timeout-minutes: 20
     name: Build Web Apps
