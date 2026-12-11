@@ -94,8 +94,7 @@ security:audit:
   stage: security
   <<: *pnpm-setup
   script:
-    - pnpm audit --audit-level=critical || true
-  allow_failure: true
+    - pnpm audit --audit-level=critical
   only:
     - main
     - schedules
