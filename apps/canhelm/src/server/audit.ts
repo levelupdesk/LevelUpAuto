@@ -1,7 +1,9 @@
 import "server-only";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { toHex } from "@/lib/bytes";
 import { assessWrite, type WriteRequest } from "@/lib/safety/gate";
+import { PERMIT_TTL_MS, signPermit, type PermitClaims } from "@/lib/safety/permit";
+import { permitSecret } from "@/server/secret";
 
 export interface AuditEntry {
   id: string;
@@ -22,43 +24,26 @@ export interface CommitResult {
   permit: string | null;
   audit: AuditEntry;
   emittedFrames: WriteRequest["frames"];
+  frameDigest: string;
 }
 
+export interface CommitContext {
+  sessionId: string;
+  frameDigest: string;
+  bus: string;
+  at?: string;
+}
+
+const MAX_AUDIT = 200;
 const entries: AuditEntry[] = [];
 let counter = 0;
-let fallbackSecret: string | null = null;
 
-function secret(): string {
-  if (process.env.CANHELM_PERMIT_SECRET) {
-    return process.env.CANHELM_PERMIT_SECRET;
-  }
-  if (!fallbackSecret) {
-    fallbackSecret = randomBytes(32).toString("hex");
-  }
-  return fallbackSecret;
-}
-
-export function issuePermit(auditId: string): string {
-  const mac = createHmac("sha256", secret()).update(auditId).digest("hex");
-  return `v1.${auditId}.${mac}`;
-}
-
-export function verifyPermit(permit: string, auditId: string): boolean {
-  const expected = issuePermit(auditId);
-  const left = Buffer.from(permit);
-  const right = Buffer.from(expected);
-  if (left.length !== right.length) {
-    return false;
-  }
-  return timingSafeEqual(left, right);
-}
-
-export function commitWrite(request: WriteRequest, at = new Date().toISOString()): CommitResult {
+export async function commitWrite(request: WriteRequest, context: CommitContext): Promise<CommitResult> {
   const assessment = assessWrite(request);
   counter += 1;
   const audit = Object.freeze({
     id: `audit-${counter}`,
-    at,
+    at: context.at ?? new Date().toISOString(),
     actionId: request.actionId,
     source: request.source,
     dryRun: assessment.dryRun,
@@ -68,13 +53,32 @@ export function commitWrite(request: WriteRequest, at = new Date().toISOString()
     frameSummaries: Object.freeze(request.frames.map((frame) => `${frame.bus}:${toHex(frame.bytes)}`)),
   });
   entries.push(audit);
+  if (entries.length > MAX_AUDIT) {
+    entries.shift();
+  }
+  const permit = assessment.emit
+    ? await signPermit(claimsFor(request, context, audit.at), permitSecret())
+    : null;
   return {
     emit: assessment.emit,
     dryRun: assessment.dryRun,
     reasons: assessment.reasons,
-    permit: assessment.emit ? issuePermit(audit.id) : null,
+    permit,
     audit,
     emittedFrames: assessment.emit ? request.frames : [],
+    frameDigest: context.frameDigest,
+  };
+}
+
+function claimsFor(request: WriteRequest, context: CommitContext, at: string): PermitClaims {
+  const issued = Date.parse(at);
+  return {
+    actionId: request.actionId,
+    frameDigest: context.frameDigest,
+    sessionId: context.sessionId,
+    jti: randomBytes(16).toString("hex"),
+    exp: (Number.isFinite(issued) ? issued : Date.now()) + PERMIT_TTL_MS,
+    bus: context.bus,
   };
 }
 

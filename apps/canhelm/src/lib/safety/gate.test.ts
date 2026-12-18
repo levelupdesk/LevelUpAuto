@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { assessWrite, confirmationPhrase, SAFE_12V, SAFE_24V, writeBlockers, type WriteRequest } from "@/lib/safety/gate";
 import { emitAuthorized } from "@/lib/safety/emit";
+import { frameDigest, resetPermitReplayForTests, verifySignedPermit } from "@/lib/safety/permit";
 import { SERVICE_TASKS, intendedFrame } from "@/lib/services/catalog";
-import { commitWrite, readAudit, resetAuditForTests, verifyPermit } from "@/server/audit";
+import { commitWrite, readAudit, resetAuditForTests } from "@/server/audit";
+import { permitSecret } from "@/server/secret";
 import { interpretVoice } from "@/lib/voice/commands";
 
 const frame = intendedFrame(SERVICE_TASKS[0]!);
@@ -49,22 +51,42 @@ describe("fail-closed write gate", () => {
     expect(writeBlockers(request({ vehicleState: { ...SAFE_12V, ignition: "crank" } }))).toContain("ignition-not-ready");
   });
 
-  it("does not emit frames for voice or an unsafe state", () => {
+  it("does not emit frames for voice, an unsafe state, or an arbitrary permit string", async () => {
     const log = { frames: [] as WriteRequest["frames"] };
-    expect(emitAuthorized(request({ source: "voice" }), "permit", log).emitted).toBe(0);
-    expect(emitAuthorized(request({ vehicleState: { ...SAFE_12V, parkingBrakeSet: false } }), "permit", log).emitted).toBe(0);
+    expect((await emitAuthorized(request({ source: "voice" }), "permit", log)).emitted).toBe(0);
+    expect((await emitAuthorized(request({ vehicleState: { ...SAFE_12V, parkingBrakeSet: false } }), "permit", log)).emitted).toBe(0);
     expect(log.frames).toHaveLength(0);
-    expect(emitAuthorized(request(), null, log).emitted).toBe(0);
-    expect(emitAuthorized(request(), "permit", log).emitted).toBe(1);
+    expect((await emitAuthorized(request(), null, log)).emitted).toBe(0);
+    expect((await emitAuthorized(request(), "permit", log)).emitted).toBe(0);
   });
 
-  it("writes an immutable audit entry before a frame can be emitted", () => {
+  it("writes an immutable audit entry before a frame can be emitted", async () => {
     resetAuditForTests();
-    const committed = commitWrite(request(), "2026-12-18T00:00:00.000Z");
+    resetPermitReplayForTests();
+    process.env.CANHELM_PERMIT_SECRET = "unit-permit-secret-unit-permit-secret";
+    const current = request();
+    const digest = await frameDigest(current.frames.map((frame) => ({ bus: frame.bus, bytes: frame.bytes })));
+    const issued = Date.parse("2026-12-18T00:00:00.000Z");
+    const committed = await commitWrite(current, {
+      sessionId: "a".repeat(32),
+      frameDigest: digest,
+      bus: current.frames[0]?.bus ?? "uds",
+      at: "2026-12-18T00:00:00.000Z",
+    });
     expect(committed.emit).toBe(true);
-    expect(committed.permit && verifyPermit(committed.permit, committed.audit.id)).toBe(true);
+    const claims = await verifySignedPermit(
+      committed.permit ?? "",
+      permitSecret(),
+      { actionId: current.actionId, frameDigest: digest },
+      issued + 1000,
+    );
+    expect(claims?.sessionId).toBe("a".repeat(32));
     expect(Object.isFrozen(committed.audit)).toBe(true);
-    const denied = commitWrite(request({ source: "ai" }));
+    const denied = await commitWrite(request({ source: "ai" }), {
+      sessionId: "a".repeat(32),
+      frameDigest: digest,
+      bus: "uds",
+    });
     expect(denied.emit).toBe(false);
     expect(denied.emittedFrames).toHaveLength(0);
     expect(denied.permit).toBeNull();

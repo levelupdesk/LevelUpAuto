@@ -57,30 +57,18 @@ describe("API routes", () => {
     expect(body.executedWrites).toEqual([]);
   });
 
-  it("blocks an unsafe service commit and allows a confirmed safe dry-run to stay dry", async () => {
+  it("rejects a stateless safety commit", async () => {
     const blocked = await safety(
       jsonRequest("/api/safety/commit", {
-        source: "ai",
+        source: "technician-ui",
         actionId: "oil-service-reset",
         dryRun: false,
+        technicianConfirmed: true,
         vehicleState: SAFE_12V,
         confirmation: { technicianName: "Avery Quinn", actionId: "oil-service-reset", phrase: confirmationPhrase("oil-service-reset"), acknowledgedRisk: true },
       }),
     );
-    const blockedBody = (await blocked.json()) as { emit: boolean };
-    expect(blockedBody.emit).toBe(false);
-
-    const dry = await safety(
-      jsonRequest("/api/safety/commit", {
-        source: "technician-ui",
-        actionId: "oil-service-reset",
-        vehicleState: { ...SAFE_12V, speedKph: 12 },
-        confirmation: { technicianName: "Avery Quinn", actionId: "oil-service-reset", phrase: confirmationPhrase("oil-service-reset"), acknowledgedRisk: true },
-      }),
-    );
-    const dryBody = (await dry.json()) as { emit: boolean; reasons: string[] };
-    expect(dryBody.emit).toBe(false);
-    expect(dryBody.reasons).toContain("vehicle-not-stationary");
+    expect(blocked.status).toBe(403);
   });
 
   it("lists the service catalog and runs a read-only scan job", async () => {
@@ -111,7 +99,7 @@ describe("API routes", () => {
     expect(grant.mode).toBe("presigned");
     expect(grant.method).toBe("PUT");
     const bytes = new Uint8Array([1, 2, 3, 4]);
-    const saved = await rawUpload(new Request(`http://canhelm.test/api/uploads/raw?token=${encodeURIComponent(grant.token)}`, { method: "PUT", headers: { "content-type": grant.headers["content-type"] ?? "" }, body: bytes }));
+    const saved = await rawUpload(new Request(`http://canhelm.test/api/uploads/raw?token=${encodeURIComponent(grant.token)}`, { method: "PUT", headers: { "content-type": grant.headers["content-type"] ?? "", "content-length": String(bytes.byteLength) }, body: bytes }));
     expect(saved.status).toBe(200);
     const intent = await uploads(jsonRequest("/api/uploads/intent", { filename: "a.jpg", contentType: "image/jpeg", byteLength: 12, purpose: "dvi-photo" }));
     expect(intent.status).toBe(200);

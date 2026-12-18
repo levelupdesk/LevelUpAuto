@@ -8,6 +8,7 @@ export interface SessionSnapshot {
   note: string;
 }
 
+const MAX_SNAPSHOTS = 200;
 const snapshots: SessionSnapshot[] = [];
 let counter = 0;
 
@@ -24,6 +25,9 @@ export function saveSnapshot(input: Omit<SessionSnapshot, "id" | "savedAt">): Se
     pids: input.pids.map((pid) => ({ id: pid.id, samples: pid.samples.slice(0, 2000) })),
   };
   snapshots.push(snapshot);
+  if (snapshots.length > MAX_SNAPSHOTS) {
+    snapshots.shift();
+  }
   return snapshot;
 }
 

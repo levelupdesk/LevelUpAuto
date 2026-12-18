@@ -16,6 +16,7 @@ export interface Job {
   error?: string;
 }
 
+const MAX_JOBS = 200;
 const jobs: Job[] = [];
 let counter = 0;
 
@@ -23,6 +24,9 @@ export async function enqueue(kind: Job["kind"], payload: Record<string, unknown
   counter += 1;
   const job: Job = { id: `job-${counter}`, kind, status: "queued", history: ["queued"] };
   jobs.push(job);
+  if (jobs.length > MAX_JOBS) {
+    jobs.shift();
+  }
   await processJob(job, payload);
   return job;
 }

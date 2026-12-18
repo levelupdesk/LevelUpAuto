@@ -97,11 +97,18 @@ describe("browser and bridge transports", () => {
       addEventListener(_type, listener) {
         listeners.push(listener);
       },
+      removeEventListener(_type, listener) {
+        const index = listeners.indexOf(listener);
+        if (index >= 0) {
+          listeners.splice(index, 1);
+        }
+      },
     };
     const link = characteristicLink(characteristic, characteristic);
     const reply = await link.transact(new TextEncoder().encode("ATE0\r"));
     expect(new TextDecoder().decode(reply)).toContain("OK");
     expect(writes.join("")).toContain("ATE0");
+    expect(listeners).toHaveLength(0);
   });
 
   it("talks to a serial double and a local bridge without enabling gateway unlock", async () => {
@@ -127,7 +134,7 @@ describe("browser and bridge transports", () => {
     const bridge = normalizeBridge({ name: "Shop bridge", transports: ["j2534", "rp1210", "wifi-tcp"], sgwUnlock: true, flashing: true });
     expect(bridge.sgwUnlock).toBe(false);
     expect(bridge.flashing).toBe(true);
-    const transport = createLocalBridgeTransport("http://bridge.local", async (input) => {
+    const transport = createLocalBridgeTransport("http://127.0.0.1:27110", async (input) => {
       const url = String(input);
       if (url.endsWith("/v1/capabilities")) {
         return Response.json({ name: "Shop bridge", transports: ["rp1210"], sgwUnlock: true, scopeProbe: false });

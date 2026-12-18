@@ -54,16 +54,8 @@ export function characteristicLink(writer: GattCharacteristic, reader: GattChara
       const chunks = chunkUtf8(commandText(text));
       return new Promise<Uint8Array>((resolve, reject) => {
         const pieces: Uint8Array[] = [];
-        const timeout = setTimeout(() => reject(new Error("BLE adapter timed out.")), 4000);
-        const finish = (error?: Error) => {
-          clearTimeout(timeout);
-          if (error) {
-            reject(error);
-            return;
-          }
-          resolve(concat(pieces));
-        };
-        reader.addEventListener("characteristicvaluechanged", (event: Event) => {
+        let settled = false;
+        const onValue = (event: Event) => {
           const target = event.target as GattCharacteristic | null;
           const view = target?.value;
           if (!view) {
@@ -73,7 +65,22 @@ export function characteristicLink(writer: GattCharacteristic, reader: GattChara
           if (new TextDecoder().decode(concat(pieces)).includes(">")) {
             finish();
           }
-        });
+        };
+        const finish = (error?: Error) => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          clearTimeout(timeout);
+          reader.removeEventListener("characteristicvaluechanged", onValue);
+          if (error) {
+            reject(error);
+            return;
+          }
+          resolve(concat(pieces));
+        };
+        const timeout = setTimeout(() => finish(new Error("BLE adapter timed out.")), 4000);
+        reader.addEventListener("characteristicvaluechanged", onValue);
         void (async () => {
           try {
             await reader.startNotifications();

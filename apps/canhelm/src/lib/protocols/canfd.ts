@@ -1,3 +1,5 @@
+import { readU32be } from "@/lib/bytes";
+
 export const CAN_FD_DLC_LENGTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64] as const;
 
 export interface CanFrame {
@@ -37,6 +39,9 @@ export function packCanFrame(frame: CanFrame): Uint8Array {
   if (frame.esi && !frame.fd) {
     throw new Error("ESI requires CAN-FD");
   }
+  if (!Number.isInteger(frame.id) || frame.id < 0) {
+    throw new Error("CAN ID is out of range");
+  }
   if (!frame.extended && frame.id > 0x7ff) {
     throw new Error("Standard ID exceeds 11 bits");
   }
@@ -65,8 +70,7 @@ export function unpackCanFrame(data: Uint8Array): CanFrame {
     throw new Error("Truncated CAN envelope");
   }
   const flags = data[0] ?? 0;
-  const id =
-    ((data[1] ?? 0) << 24) | ((data[2] ?? 0) << 16) | ((data[3] ?? 0) << 8) | (data[4] ?? 0);
+  const id = readU32be(data, 1);
   const dlc = data[5] ?? 0;
   const length = dlcToLength(dlc);
   const payload = data.slice(6, 6 + length);

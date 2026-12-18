@@ -40,6 +40,9 @@ export function decodeUds(data: Uint8Array): UdsMessage {
   if (sid === undefined) {
     throw new Error("Empty UDS message");
   }
+  if (sid !== UDS_SID.negativeResponse && sid < 0x40) {
+    throw new Error("UDS response service id is not a positive response");
+  }
   if (sid === UDS_SID.negativeResponse) {
     const service = data[1] ?? 0;
     const nrc = data[2] ?? 0;

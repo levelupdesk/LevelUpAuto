@@ -1,4 +1,6 @@
-import { concat } from "@/lib/bytes";
+import { concat, readU32be } from "@/lib/bytes";
+
+export const MAX_ISOTP_PAYLOAD = 1024 * 1024;
 
 export type FlowStatus = "cts" | "wait" | "overflow";
 
@@ -61,8 +63,8 @@ export function separationTimeMs(stMin: number): number {
 }
 
 export function segmentIsoTp(payload: Uint8Array, frameLength = 8): IsoTpSegment {
-  if (payload.length === 0) {
-    throw new Error("Empty ISO-TP payload");
+  if (payload.length === 0 || payload.length > MAX_ISOTP_PAYLOAD) {
+    throw new Error("ISO-TP payload length is out of range");
   }
   if (frameLength < 8) {
     throw new Error("ISO-TP frame must be at least 8 bytes");
@@ -140,11 +142,10 @@ export class IsoTpReassembler {
     if (kind === 0x10) {
       const shortLength = ((pci & 0x0f) << 8) | (frameBytes[1] ?? 0);
       if (shortLength === 0) {
-        this.expected =
-          ((frameBytes[2] ?? 0) << 24) |
-          ((frameBytes[3] ?? 0) << 16) |
-          ((frameBytes[4] ?? 0) << 8) |
-          (frameBytes[5] ?? 0);
+        this.expected = readU32be(frameBytes, 2);
+        if (this.expected === 0 || this.expected > MAX_ISOTP_PAYLOAD) {
+          throw new Error("ISO-TP payload length is out of range");
+        }
         const first = frameBytes.slice(6);
         this.chunks = [first];
         this.seen = first.length;

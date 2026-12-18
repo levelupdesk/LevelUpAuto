@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { SiteHeader } from "@/components/shell/SiteHeader";
+import { bytesFrom } from "@/lib/bytes";
 import { confirmationPhrase, SAFE_12V, SAFE_24V, writeBlockers, type DiagnosticFrame, type VehicleState } from "@/lib/safety/gate";
 import { emitAuthorized } from "@/lib/safety/emit";
 import { SERVICE_TASKS, type ServiceTask } from "@/lib/services/catalog";
@@ -40,6 +41,16 @@ export function ServiceDesk() {
     if (!task) {
       return;
     }
+    const challengeResponse = await fetch("/api/safety/challenge", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ actionId: task.id }),
+    });
+    const challenge = (await challengeResponse.json()) as { challenge?: string; frameDigest?: string; error?: { message: string } };
+    if (!challengeResponse.ok || !challenge.challenge || !challenge.frameDigest) {
+      setResult(challenge.error?.message ?? "Safety challenge was refused.");
+      return;
+    }
     const response = await fetch("/api/safety/commit", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -47,6 +58,9 @@ export function ServiceDesk() {
         source: "technician-ui",
         actionId: task.id,
         dryRun: !armed,
+        technicianConfirmed: true,
+        challenge: challenge.challenge,
+        frameDigest: challenge.frameDigest,
         vehicleState: state,
         confirmation: {
           technicianName: name,
@@ -56,26 +70,38 @@ export function ServiceDesk() {
         },
       }),
     });
-    const body = (await response.json()) as { emit?: boolean; permit?: string | null; reasons?: string[]; auditId?: string; error?: { message: string } };
-    if (!response.ok || !body.emit) {
+    const body = (await response.json()) as {
+      emit?: boolean;
+      permit?: string | null;
+      reasons?: string[];
+      auditId?: string;
+      error?: { message: string };
+      frames?: { bus: string; description: string; hex: string }[];
+    };
+    if (!response.ok || !body.emit || !body.permit) {
       setResult(body.error?.message ?? `Blocked: ${(body.reasons ?? []).join(", ") || "dry-run"}. Audit ${body.auditId ?? "n/a"}.`);
       return;
     }
+    const frames: DiagnosticFrame[] = (body.frames ?? []).map((frame) => ({
+      bus: frame.bus,
+      description: frame.description,
+      bytes: bytesFrom(frame.hex),
+    }));
     const log: { frames: DiagnosticFrame[] } = { frames: [] };
-    emitAuthorized(
+    const emission = await emitAuthorized(
       {
         source: "technician-ui",
         actionId: task.id,
         dryRun: false,
         vehicleState: state,
         confirmation: { technicianName: name, actionId: task.id, phrase, acknowledgedRisk: true },
-        frames: [{ bus: "uds", description: task.name, bytes: Uint8Array.of(0x31) }],
+        frames,
         requiresHvIsolated: task.requiresHvIsolated,
       },
-      body.permit ?? null,
+      body.permit,
       log,
     );
-    setResult(`Simulator logged ${log.frames.length} frame(s). No physical module was programmed. Audit ${body.auditId ?? ""}.`);
+    setResult(`Simulator logged ${emission.emitted} frame(s). No physical module was programmed. Audit ${body.auditId ?? ""}.`);
   }
 
   const blockers = task

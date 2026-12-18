@@ -2,6 +2,7 @@ import "server-only";
 import { DIAGNOSTIC_SYSTEM_PROMPT, buildIsolatedInput, sanitizeModelReport, type ReadOnlyReport } from "@/lib/ai/isolate";
 import { offlineDiagnose } from "@/lib/ai/offline";
 import { AppError } from "@/server/errors";
+import { isRecord } from "@/server/http";
 
 export interface DiagnosticInput {
   vin: string;
@@ -15,7 +16,7 @@ const ENDPOINT = "https://api.x.ai/v1/responses";
 const MODEL = "grok-4.7";
 
 export function parseDiagnosticInput(value: unknown): DiagnosticInput {
-  if (!value || typeof value !== "object") {
+  if (!isRecord(value)) {
     throw new AppError("invalid-body", "Expected a JSON object.", 400);
   }
   const body = value as Record<string, unknown>;
@@ -83,6 +84,7 @@ export async function diagnose(input: DiagnosticInput, fetchImpl: typeof fetch =
           { role: "user", content: isolation.prompt },
         ],
       }),
+      signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) {
       const fallback = offlineDiagnose(input);

@@ -4,8 +4,13 @@ import { toErrorResponse } from "@/server/errors";
 import { AppError } from "@/server/errors";
 import { isRecord, readJson } from "@/server/http";
 import { track } from "@/server/analytics";
+import { rateLimitResponse } from "@/server/rate-limit";
 
 export async function POST(request: Request) {
+  const limited = rateLimitResponse(request, "billing", 10);
+  if (limited) {
+    return limited;
+  }
   try {
     const body = await readJson(request);
     if (!isRecord(body) || (body.tier !== "pro" && body.tier !== "shop")) {

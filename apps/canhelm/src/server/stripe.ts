@@ -60,6 +60,7 @@ export async function createCheckout(tierId: TierId, fetchImpl: typeof fetch = f
       "content-type": "application/x-www-form-urlencoded",
     },
     body,
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
     throw new AppError("stripe-error", "Stripe test checkout was rejected.", 502);

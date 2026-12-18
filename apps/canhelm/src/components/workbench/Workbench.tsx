@@ -12,7 +12,7 @@ import type { LivePid, ModuleStatus, VehicleProfile } from "@/lib/simulator/type
 import { createWebBluetoothTransport } from "@/lib/transport/web-bluetooth";
 import type { BluetoothLike } from "@/lib/transport/vci";
 import { createWebSerialTransport, type SerialLike } from "@/lib/transport/web-serial";
-import { createLocalBridgeTransport } from "@/lib/transport/local-bridge";
+import { assertLoopbackBridgeUrl, createLocalBridgeTransport } from "@/lib/transport/local-bridge";
 import { interpretVoice, type VoiceResult } from "@/lib/voice/commands";
 
 const LAYOUTS = [
@@ -175,7 +175,8 @@ export function Workbench() {
 
   async function connectBridge() {
     try {
-      const transport = createLocalBridgeTransport(bridgeUrl);
+      const url = assertLoopbackBridgeUrl(bridgeUrl);
+      const transport = createLocalBridgeTransport(url.toString());
       await transport.connect();
       setLinkNote("Local bridge answered. Security-gateway unlock stays unavailable.");
     } catch (error) {

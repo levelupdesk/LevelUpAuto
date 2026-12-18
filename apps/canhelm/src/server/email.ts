@@ -8,6 +8,7 @@ export interface OutboundEmail {
   mode: "dry-run";
 }
 
+const MAX_OUTBOX = 200;
 const outbox: OutboundEmail[] = [];
 let counter = 0;
 
@@ -21,6 +22,9 @@ export async function sendEmail(input: { to: string; subject: string; text: stri
     mode: "dry-run",
   };
   outbox.push(message);
+  if (outbox.length > MAX_OUTBOX) {
+    outbox.shift();
+  }
   return message;
 }
 

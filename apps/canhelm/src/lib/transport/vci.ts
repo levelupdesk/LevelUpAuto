@@ -1,5 +1,6 @@
 import type { ByteLink } from "@/lib/protocols/elm";
 import { elmExchange, initializeElm } from "@/lib/protocols/elm";
+import { emissionAllowed } from "@/lib/safety/emission-gate";
 
 export type TransportKind = "web-bluetooth" | "web-serial" | "local-bridge" | "simulator";
 
@@ -18,9 +19,9 @@ export function elmReadLink(link: ByteLink): Pick<VciTransport, "request" | "com
     request(payload) {
       return elmExchange(link, payload, { allowControlled: false });
     },
-    commitControlled(payload, permit) {
-      if (!permit) {
-        return Promise.reject(new Error("A safety permit is required before a controlled frame can be sent."));
+    async commitControlled(payload, permit) {
+      if (!permit || !(await emissionAllowed(permit, [{ bus: "vci", bytes: payload }]))) {
+        throw new Error("A verified safety permit is required before a controlled frame can be sent.");
       }
       return elmExchange(link, payload, { allowControlled: true });
     },
@@ -39,6 +40,7 @@ export interface GattCharacteristic {
   startNotifications(): Promise<void>;
   writeValue(value: Uint8Array): Promise<void>;
   addEventListener(type: "characteristicvaluechanged", listener: (event: Event) => void): void;
+  removeEventListener(type: "characteristicvaluechanged", listener: (event: Event) => void): void;
   value?: DataView | null;
 }
 

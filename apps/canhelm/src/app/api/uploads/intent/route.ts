@@ -1,9 +1,14 @@
 import { createUploadGrant } from "@/server/uploads";
 import { AppError, toErrorResponse } from "@/server/errors";
 import { isRecord, readJson } from "@/server/http";
+import { rateLimitResponse } from "@/server/rate-limit";
 import type { UploadPurpose } from "@/lib/uploads/policy";
 
 export async function POST(request: Request) {
+  const limited = rateLimitResponse(request, "uploads", 30);
+  if (limited) {
+    return limited;
+  }
   try {
     const body = await readJson(request);
     if (!isRecord(body)) {
@@ -21,10 +26,10 @@ export async function POST(request: Request) {
     });
     return Response.json({ grant });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Upload rejected";
-    if (message.includes("limit") || message.includes("must be")) {
-      return toErrorResponse(new AppError("invalid-upload", message, 400));
+    if (error instanceof AppError) {
+      return toErrorResponse(error);
     }
-    return toErrorResponse(error);
+    const message = error instanceof Error ? error.message : "Upload rejected";
+    return toErrorResponse(new AppError("invalid-upload", message, 400));
   }
 }

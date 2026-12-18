@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { InstallPermitGate } from "@/components/safety/InstallPermitGate";
 import { RegisterSw } from "@/components/pwa/RegisterSw";
 import "./globals.css";
 
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <RegisterSw />
+        <InstallPermitGate />
         {children}
       </body>
     </html>

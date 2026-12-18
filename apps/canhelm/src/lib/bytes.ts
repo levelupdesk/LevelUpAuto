@@ -82,5 +82,5 @@ export function readU32be(data: Uint8Array, offset: number): number {
     }
     value = value * 256 + byte;
   }
-  return value;
+  return value >>> 0;
 }
