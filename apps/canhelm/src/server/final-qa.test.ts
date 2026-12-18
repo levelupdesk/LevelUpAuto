@@ -126,6 +126,23 @@ describe("final QA", () => {
     expect(accepted.status).toBe(200);
   });
 
+  it("L1 returns a structured 503 when production has no permit secret", async () => {
+    const previous = process.env.CANHELM_PERMIT_SECRET;
+    delete process.env.CANHELM_PERMIT_SECRET;
+    setNodeEnv("production");
+    try {
+      const response = await challenge(jsonRequest("http://canhelm.test/api/safety/challenge", { actionId: "oil-service-reset" }));
+      const body = (await response.json()) as { error: { code: string } };
+      expect(response.status).toBe(503);
+      expect(body.error.code).toBe("secret-unavailable");
+    } finally {
+      setNodeEnv("test");
+      if (previous) {
+        process.env.CANHELM_PERMIT_SECRET = previous;
+      }
+    }
+  });
+
   it("M3 caps rate-limit buckets and prefers x-real-ip", () => {
     const now = 1_700_000_000_000;
     for (let index = 0; index < MAX_RATE_BUCKETS + 25; index += 1) {

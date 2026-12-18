@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       throw new AppError("invalid-body", "Action id is required.", 400);
     }
     track("safety.challenge", { action: body.actionId });
-    return beginChallenge(request, body.actionId);
+    return await beginChallenge(request, body.actionId);
   } catch (error) {
     return toErrorResponse(error);
   }
