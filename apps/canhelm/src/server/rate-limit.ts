@@ -5,7 +5,7 @@ interface Bucket {
 }
 
 const buckets = new Map<string, Bucket>();
-const MAX_BUCKETS = 1_000;
+export const MAX_RATE_BUCKETS = 1_000;
 
 export function rateLimit(key: string, limit: number, windowMs = 60_000, now = Date.now()): { ok: true } | { ok: false; retryAfter: number } {
   pruneBuckets(now, windowMs);
@@ -21,8 +21,20 @@ export function rateLimit(key: string, limit: number, windowMs = 60_000, now = D
   return { ok: true };
 }
 
+export function clientAddress(request: Request): string {
+  const real = request.headers.get("x-real-ip")?.trim();
+  if (real) {
+    return real;
+  }
+  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+}
+
+export function rateLimitBucketCount(): number {
+  return buckets.size;
+}
+
 export function rateLimitResponse(request: Request, bucket: string, limit: number, windowMs = 60_000): Response | null {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const ip = clientAddress(request);
   const decision = rateLimit(`${bucket}:${ip}`, limit, windowMs);
   if (decision.ok) {
     return null;
@@ -38,13 +50,17 @@ export function resetRateLimitForTests(): void {
 }
 
 function pruneBuckets(now: number, windowMs: number): void {
-  if (buckets.size < MAX_BUCKETS) {
-    return;
-  }
   for (const [key, bucket] of buckets) {
     bucket.stamps = bucket.stamps.filter((stamp) => now - stamp < windowMs);
     if (bucket.stamps.length === 0) {
       buckets.delete(key);
     }
+  }
+  while (buckets.size >= MAX_RATE_BUCKETS) {
+    const oldest = buckets.keys().next().value;
+    if (oldest === undefined) {
+      break;
+    }
+    buckets.delete(oldest);
   }
 }

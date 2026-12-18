@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { toHex } from "@/lib/bytes";
 import { consumeJti, frameDigest, openPermit } from "@/lib/safety/permit";
 import { intendedFrame, serviceById } from "@/lib/services/catalog";
@@ -100,13 +100,23 @@ export async function finishCommit(request: Request, body: unknown): Promise<Res
   });
 }
 
-export async function verifyPresentedPermit(body: unknown, now = Date.now()): Promise<Response> {
-  if (!isRecord(body) || typeof body.permit !== "string" || typeof body.bytesHex !== "string") {
-    throw new AppError("invalid-permit", "Permit verification needs a permit and frame bytes.", 400);
+export async function verifyPresentedPermit(request: Request, body: unknown, now = Date.now()): Promise<Response> {
+  if (!isRecord(body) || typeof body.permit !== "string" || typeof body.bytesHex !== "string" || typeof body.bus !== "string") {
+    throw new AppError("invalid-permit", "Permit verification needs a permit, bus, and frame bytes.", 400);
   }
   const claims = await openPermit(body.permit, permitSecret(), now);
   if (!claims) {
     throw new AppError("permit-rejected", "Permit was rejected.", 403);
+  }
+  const sessionId = readSession(request);
+  if (!sessionId) {
+    throw new AppError("session-required", "A signed session cookie is required.", 401);
+  }
+  if (sessionId !== claims.sessionId) {
+    throw new AppError("session-mismatch", "Session does not match the permit.", 403);
+  }
+  if (body.bus !== claims.bus) {
+    throw new AppError("bus-mismatch", "Bus does not match the permit.", 403);
   }
   const digest = await frameDigest([{ bus: claims.bus, bytes: hexToBytes(body.bytesHex) }]);
   if (digest !== claims.frameDigest) {
@@ -124,13 +134,39 @@ function ensureSession(request: Request): { id: string; cookie?: string } {
     return { id: existing };
   }
   const id = randomBytes(16).toString("hex");
-  return { id, cookie: `${SESSION_COOKIE}=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400` };
+  const token = signSession(id);
+  return { id, cookie: `${SESSION_COOKIE}=${token}; ${cookieAttributes(request)}` };
 }
 
 function readSession(request: Request): string | null {
   const header = request.headers.get("cookie") ?? "";
-  const match = /(?:^|;\s*)canhelm_session=([a-f0-9]{32})/.exec(header);
-  return match?.[1] ?? null;
+  const match = /(?:^|;\s*)canhelm_session=([a-f0-9]{32}\.[a-f0-9]{64})(?:;|$)/.exec(header);
+  const token = match?.[1];
+  if (!token) {
+    return null;
+  }
+  const [id, mac] = token.split(".");
+  if (!id || !mac) {
+    return null;
+  }
+  const expected = createHmac("sha256", permitSecret()).update(id).digest("hex");
+  const left = Buffer.from(mac);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length || !timingSafeEqual(left, right)) {
+    return null;
+  }
+  return id;
+}
+
+function signSession(id: string): string {
+  const mac = createHmac("sha256", permitSecret()).update(id).digest("hex");
+  return `${id}.${mac}`;
+}
+
+function cookieAttributes(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
+  const secure = process.env.NODE_ENV === "production" || request.url.startsWith("https:") || forwarded;
+  return `HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${secure ? "; Secure" : ""}`;
 }
 
 function pruneChallenges(now: number): void {

@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     return limited;
   }
   try {
-    return await verifyPresentedPermit(await readJson(request));
+    return await verifyPresentedPermit(request, await readJson(request));
   } catch (error) {
     return toErrorResponse(error);
   }

@@ -235,11 +235,24 @@ describe("QA remediation", () => {
         { cookie: cookie.split(";")[0] ?? "" },
       ),
     );
-    const committedBody = (await committed.json()) as { emit: boolean; permit: string; frames: { hex: string }[] };
+    const committedBody = (await committed.json()) as { emit: boolean; permit: string; frames: { hex: string; bus: string }[] };
     expect(committedBody.emit).toBe(true);
-    const verified = await verify(jsonRequest("/api/safety/verify", { permit: committedBody.permit, bytesHex: committedBody.frames[0]?.hex }));
+    const sessionCookie = cookie.split(";")[0] ?? "";
+    const verified = await verify(
+      jsonRequest(
+        "/api/safety/verify",
+        { permit: committedBody.permit, bytesHex: committedBody.frames[0]?.hex, bus: committedBody.frames[0]?.bus },
+        { cookie: sessionCookie },
+      ),
+    );
     expect(verified.status).toBe(200);
-    const replay = await verify(jsonRequest("/api/safety/verify", { permit: committedBody.permit, bytesHex: committedBody.frames[0]?.hex }));
+    const replay = await verify(
+      jsonRequest(
+        "/api/safety/verify",
+        { permit: committedBody.permit, bytesHex: committedBody.frames[0]?.hex, bus: committedBody.frames[0]?.bus },
+        { cookie: sessionCookie },
+      ),
+    );
     expect(replay.status).toBe(403);
 
     const current = writeRequest();
