@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0c1014;
+  --color-panel: #151c22;
+  --color-panel-2: #1d272f;
+  --color-line: #314049;
+  --color-paper: #e7eef2;
+  --color-muted: #8ea3ae;
+  --color-amber: #e6a23c;
+  --color-teal: #3cbfa0;
+  --color-fault: #ff6b6b;
+  --color-info: #8eb7ff;
+  --font-sans: "Avenir Next", "Segoe UI", sans-serif;
+  --font-mono: "ui-monospace", "SFMono-Regular", "Menlo", monospace;
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+body {
+  font-family: var(--font-sans);
+  background-image:
+    radial-gradient(1200px 500px at 10% -10%, rgb(230 162 60 / 12%), transparent 55%),
+    radial-gradient(900px 480px at 100% 0%, rgb(60 191 160 / 8%), transparent 50%);
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  outline-color: var(--color-amber);
+}
+
+@layer components {
+  .panel {
+    @apply min-h-0 overflow-hidden rounded-xl border border-line bg-panel;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-panel-2 px-3 py-2 text-sm font-medium text-paper transition hover:border-amber disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .btn-amber {
+    @apply border-amber bg-amber text-ink hover:border-amber hover:bg-amber;
+  }
+
+  .field {
+    @apply w-full rounded-md border border-line bg-ink px-3 py-2 text-sm text-paper;
+  }
+
+  .kicker {
+    @apply text-[11px] font-semibold tracking-[0.16em] text-amber uppercase;
+  }
+}

@@ -1,9 +1,10 @@
 # LevelUpAuto
 
-pnpm + TypeScript monorepo with two products:
+pnpm + TypeScript monorepo with two products, plus a separate CanHelm app:
 
 - **LevelUpAuto**: auto repair shop website and Expo mobile companion app.
 - **Alset**: multi-sided Tesla owner platform.
+- **CanHelm** (`apps/canhelm`): tablet diagnostic workbench. It has its own `package.json` and npm lockfile and is not part of the pnpm workspace. Install and build it from `apps/canhelm`. Vercel Root Directory is `apps/canhelm`.
 
 | Artifact | Path | What it is |
 |---|---|---|
