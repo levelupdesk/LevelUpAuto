@@ -1,14 +1,3 @@
-import { db } from "@workspace/db";
-import {
-  alsetOrganizationsTable,
-  alsetUsersTable,
-  alsetVehiclesTable,
-  alsetClaimsTable,
-  alsetWorkOrdersTable,
-  alsetTowingTable,
-  alsetRentalsTable,
-} from "@workspace/db/schema";
-import { sql } from "drizzle-orm";
 import { hashPassword } from "./seed-password";
 
 async function seed() {
@@ -20,6 +9,20 @@ async function seed() {
     );
     process.exit(1);
   }
+
+  // Load the database only after the fail-closed password check so a missing
+  // SEED_DEMO_PASSWORD cannot open a connection or run TRUNCATE.
+  const { db } = await import("@workspace/db");
+  const {
+    alsetOrganizationsTable,
+    alsetUsersTable,
+    alsetVehiclesTable,
+    alsetClaimsTable,
+    alsetWorkOrdersTable,
+    alsetTowingTable,
+    alsetRentalsTable,
+  } = await import("@workspace/db/schema");
+  const { sql } = await import("drizzle-orm");
 
   console.log("Seeding Alset demo data...");
 
