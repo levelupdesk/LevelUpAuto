@@ -1,6 +1,6 @@
 # Publishing Guide
 
-## GitHub & GitLab
+## GitHub
 
 ### First-time setup
 
@@ -8,10 +8,6 @@
 # GitHub
 git remote add github https://github.com/LevelUpAuto/LevelUpAuto.git
 git push github main
-
-# GitLab
-git remote add gitlab https://gitlab.com/LevelUpAuto/LevelUpAuto.git
-git push gitlab main
 ```
 
 ### Required GitHub Secrets
@@ -29,8 +25,14 @@ Go to **Settings → Secrets → Actions** and add:
 
 Do not commit the `.p8`, the Play service-account JSON, or these IDs. `eas.json` does not hardcode the team ID or the App Store Connect app ID. CI writes them into the checkout with `artifacts/levelupauto-mobile/scripts/apply-apple-submit-env.js` before `eas submit`.
 
-### Required GitLab Variables
-Go to **Settings → CI/CD → Variables** and add the same keys.
+### Required GitHub Actions variable
+Go to **Settings → Secrets and variables → Actions → Variables** and add:
+
+| Variable | Value |
+|----------|-------|
+| `ENABLE_EAS_BUILD` | Set to `true` only when you intend to run EAS builds. Any other value, including unset, skips the EAS build and TestFlight jobs. |
+
+The **EAS Mobile Build** workflow (`.github/workflows/eas-build.yml`) builds `artifacts/levelupauto-mobile`. It does not build `apps/canhelm`, which has no Expo or EAS setup. The workflow runs only on `workflow_dispatch`. When `ENABLE_EAS_BUILD` is `true` and `EXPO_TOKEN` is empty, the gate job fails with `EXPO_TOKEN is not set`.
 
 ---
 
@@ -61,7 +63,7 @@ npx eas-cli project:init
 
 ### Submitting to stores
 
-Production iOS builds on `main` are uploaded to TestFlight by GitHub Actions. `eas submit` delivers the binary to App Store Connect and stops there. It does not send the version to App Review.
+Production iOS builds from a manual **EAS Mobile Build** dispatch (`profile=production`) are uploaded to TestFlight by GitHub Actions, and only when `ENABLE_EAS_BUILD` is `true`. `eas submit` delivers the binary to App Store Connect and stops there. It does not send the version to App Review.
 
 ```bash
 # Manual TestFlight upload (same result as CI). Set the secrets from the README first.
@@ -80,6 +82,8 @@ Release to the App Store by choosing the tested build in App Store Connect and s
 - [ ] Apple Developer Program membership ($99/yr) at developer.apple.com
 - [ ] App created in App Store Connect with Bundle ID `com.levelupauto.mobile`
 - [ ] `EXPO_APPLE_TEAM_ID`, `EXPO_ASC_APP_ID`, `EAS_PROJECT_ID`, and the App Store Connect API key stored as secrets
+- [ ] `EXPO_TOKEN` stored as a GitHub Actions secret
+- [ ] `ENABLE_EAS_BUILD` set to `true` only when EAS builds should run
 - [ ] CarPlay entitlement requested from Apple before `react-native-carplay` is added
 - [ ] Guideline 5 checklist in `artifacts/levelupauto-mobile/docs/APP_STORE_REVIEW_SECTION_5.md`
 - [ ] Production build uploaded to TestFlight
@@ -101,13 +105,5 @@ Release to the App Store by choosing the tested build in App Store Connect and s
 | Workflow | Triggers | What it does |
 |----------|----------|--------------|
 | `ci.yml` | Push to main/develop, PRs | TypeScript, mobile lint, typecheck, and tests, web builds, critical dependency audit, and gitleaks secret scan |
-| `eas-build.yml` | Push to main (mobile changes) or manual | Lint, typecheck, test, then EAS build. Production iOS builds upload to TestFlight only. App Review stays manual. |
-
-### GitLab CI (`.gitlab-ci.yml`)
-
-| Stage | Jobs |
-|-------|------|
-| typecheck | api-zod, api-client, api-server, alset-web |
-| build | levelupauto-web, alset-web (artifacts saved 7 days) |
-| security | pnpm audit |
-| mobile | `preview` and `production` EAS builds (manual trigger). No store submit. |
+| `canhelm.yml` | Push to main or PRs that touch `apps/canhelm` | CanHelm typecheck, lint, test, production build, and npm audit |
+| `eas-build.yml` | Manual `workflow_dispatch` only | Lints, typechecks, and tests `artifacts/levelupauto-mobile`. EAS build and TestFlight upload run only when `ENABLE_EAS_BUILD` is `true` and `EXPO_TOKEN` is set. Production iOS builds upload to TestFlight only. App Review stays manual. |

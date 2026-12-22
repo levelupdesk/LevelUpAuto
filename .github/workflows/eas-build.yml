@@ -1,16 +1,17 @@
 name: EAS Mobile Build
 
+# This workflow builds artifacts/levelupauto-mobile (Expo / EAS).
+# apps/canhelm has no Expo or EAS setup and is not built here.
+#
+# Production EAS builds and TestFlight uploads do not run on push.
+# Trigger this workflow with workflow_dispatch only, and only after the
+# repository variable ENABLE_EAS_BUILD is set to true and EXPO_TOKEN is stored.
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "artifacts/levelupauto-mobile/**"
-      - "pnpm-lock.yaml"
-      - ".github/workflows/eas-build.yml"
   workflow_dispatch:
     inputs:
       profile:
@@ -24,6 +25,22 @@ on:
           - production
 
 jobs:
+  gate:
+    timeout-minutes: 5
+    name: EAS opt-in gate
+    runs-on: ubuntu-latest
+    if: vars.ENABLE_EAS_BUILD == 'true'
+    steps:
+      - name: Require EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN is not set"
+            exit 1
+          fi
+          echo "ENABLE_EAS_BUILD is true and EXPO_TOKEN is set."
+
   check:
     timeout-minutes: 20
     name: Lint and typecheck
@@ -54,7 +71,7 @@ jobs:
     timeout-minutes: 20
     name: EAS Build
     runs-on: ubuntu-latest
-    needs: check
+    needs: [gate, check]
     env:
       EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
       EXPO_APPLE_TEAM_ID: ${{ secrets.EXPO_APPLE_TEAM_ID }}
@@ -95,7 +112,7 @@ jobs:
       - name: Build on EAS
         working-directory: artifacts/levelupauto-mobile
         env:
-          PROFILE: ${{ github.event.inputs.profile || 'production' }}
+          PROFILE: ${{ github.event.inputs.profile || 'preview' }}
         run: |
           eas build \
             --platform all \
@@ -110,7 +127,7 @@ jobs:
     # Production builds are uploaded to TestFlight only.
     # eas submit delivers the binary to App Store Connect. It does not
     # submit the version for App Review. Play Store upload is not run here.
-    if: github.event_name == 'push' || github.event.inputs.profile == 'production'
+    if: github.event.inputs.profile == 'production'
     env:
       EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
       EXPO_APPLE_TEAM_ID: ${{ secrets.EXPO_APPLE_TEAM_ID }}
