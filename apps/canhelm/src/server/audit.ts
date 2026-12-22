@@ -4,6 +4,7 @@ import { toHex } from "@/lib/bytes";
 import { assessWrite, type WriteRequest } from "@/lib/safety/gate";
 import { PERMIT_TTL_MS, signPermit, type PermitClaims } from "@/lib/safety/permit";
 import { permitSecret } from "@/server/secret";
+import { assertProcessStore } from "@/server/store";
 
 export interface AuditEntry {
   id: string;
@@ -39,6 +40,7 @@ const entries: AuditEntry[] = [];
 let counter = 0;
 
 export async function commitWrite(request: WriteRequest, context: CommitContext): Promise<CommitResult> {
+  assertProcessStore();
   const assessment = assessWrite(request);
   counter += 1;
   const audit = Object.freeze({
@@ -83,6 +85,7 @@ function claimsFor(request: WriteRequest, context: CommitContext, at: string): P
 }
 
 export function readAudit(): AuditEntry[] {
+  assertProcessStore();
   return [...entries];
 }
 

@@ -6,7 +6,7 @@ import { GET as jobById } from "@/app/api/jobs/[id]/route";
 import { POST as notify } from "@/app/api/notifications/route";
 import { POST as safety } from "@/app/api/safety/commit/route";
 import { GET as services } from "@/app/api/services/route";
-import { POST as sessions } from "@/app/api/sessions/route";
+import { GET as listSessions, POST as sessions } from "@/app/api/sessions/route";
 import { POST as uploads } from "@/app/api/uploads/intent/route";
 import { PUT as rawUpload } from "@/app/api/uploads/raw/route";
 import { POST as voice } from "@/app/api/voice/route";
@@ -26,6 +26,8 @@ beforeEach(() => {
   resetStoreForTests();
   resetUploadsForTests();
   delete process.env.XAI_API_KEY;
+  delete process.env.CANHELM_MAIL_WEBHOOK;
+  delete process.env.DATABASE_URL;
 });
 
 function jsonRequest(path: string, body: unknown, method = "POST") {
@@ -83,11 +85,34 @@ describe("API routes", () => {
     expect(fetched.status).toBe(200);
   });
 
-  it("sends mail only as a dry run", async () => {
+  it("fails closed when the mail webhook is unset", async () => {
+    delete process.env.CANHELM_MAIL_WEBHOOK;
     const response = await notify(jsonRequest("/api/notifications", { to: "tech@example.com", subject: "DVI", text: "Ready" }));
-    const body = (await response.json()) as { message: { mode: string } };
-    expect(body.message.mode).toBe("dry-run");
-    expect(readOutbox()).toHaveLength(1);
+    const body = (await response.json()) as { error: { code: string } };
+    expect(response.status).toBe(503);
+    expect(body.error.code).toBe("email-unconfigured");
+    expect(readOutbox()).toHaveLength(0);
+  });
+
+  it("posts notifications to the configured mail webhook", async () => {
+    process.env.CANHELM_MAIL_WEBHOOK = "https://mail.canhelm.test/hooks/outbound";
+    const original = global.fetch;
+    const posted: unknown[] = [];
+    global.fetch = (async (_input, init) => {
+      posted.push(JSON.parse(String(init?.body ?? "{}")));
+      return new Response("{}", { status: 202 });
+    }) as typeof fetch;
+    try {
+      const response = await notify(jsonRequest("/api/notifications", { to: "tech@example.com", subject: "DVI", text: "Ready" }));
+      const body = (await response.json()) as { message: { mode: string } };
+      expect(response.status).toBe(200);
+      expect(body.message.mode).toBe("webhook");
+      expect(posted).toEqual([{ to: "tech@example.com", subject: "DVI", text: "Ready" }]);
+      expect(readOutbox()).toHaveLength(1);
+    } finally {
+      global.fetch = original;
+      delete process.env.CANHELM_MAIL_WEBHOOK;
+    }
   });
 
   it("rejects oversized JSON and presigns photo and waveform uploads", async () => {
@@ -103,5 +128,37 @@ describe("API routes", () => {
     expect(saved.status).toBe(200);
     const intent = await uploads(jsonRequest("/api/uploads/intent", { filename: "a.jpg", contentType: "image/jpeg", byteLength: 12, purpose: "dvi-photo" }));
     expect(intent.status).toBe(200);
+  });
+
+  it("fails closed when DATABASE_URL is set without a CanHelm schema", async () => {
+    process.env.DATABASE_URL = "postgres://canhelm@127.0.0.1:1/canhelm";
+    const listed = await listSessions();
+    const listedBody = (await listed.json()) as { error: { code: string } };
+    expect(listed.status).toBe(503);
+    expect(listedBody.error.code).toBe("database-unwired");
+    const created = await jobs(jsonRequest("/api/jobs", { kind: "vehicle-scan", payload: { vehicleId: "ice-sedan" } }));
+    expect(created.status).toBe(503);
+    delete process.env.DATABASE_URL;
+  });
+
+  it("fails closed when a live Grok key is set and the model call fails", async () => {
+    process.env.XAI_API_KEY = "xai-unit";
+    const original = global.fetch;
+    global.fetch = (async () => new Response("nope", { status: 502 })) as typeof fetch;
+    try {
+      const response = await diagnostics(
+        new Request("http://canhelm.test/api/diagnostics", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.40" },
+          body: JSON.stringify({ vin: "CANHELMICE0000001", dtcs: ["P0300"], notes: "", pids: "", dvi: "" }),
+        }),
+      );
+      const body = (await response.json()) as { error: { code: string } };
+      expect(response.status).toBe(503);
+      expect(body.error.code).toBe("grok-unavailable");
+    } finally {
+      global.fetch = original;
+      delete process.env.XAI_API_KEY;
+    }
   });
 });

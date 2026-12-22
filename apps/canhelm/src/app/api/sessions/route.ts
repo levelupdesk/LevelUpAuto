@@ -3,7 +3,11 @@ import { AppError, toErrorResponse } from "@/server/errors";
 import { isRecord, readJson } from "@/server/http";
 
 export async function GET() {
-  return Response.json({ snapshots: listSnapshots() });
+  try {
+    return Response.json({ snapshots: listSnapshots() });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
 }
 
 export async function POST(request: Request) {

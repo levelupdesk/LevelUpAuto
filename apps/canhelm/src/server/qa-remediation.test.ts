@@ -45,6 +45,9 @@ beforeEach(() => {
   resetJobsForTests();
   resetStoreForTests();
   process.env.CANHELM_PERMIT_SECRET = SECRET;
+  delete process.env.DATABASE_URL;
+  delete process.env.CANHELM_MAIL_WEBHOOK;
+  delete process.env.XAI_API_KEY;
 });
 
 function jsonRequest(path: string, body: unknown, headers: Record<string, string> = {}) {
@@ -321,10 +324,12 @@ describe("QA remediation", () => {
   it("M4 times out upstream calls and rate limits sensitive routes", async () => {
     process.env.XAI_API_KEY = "xai-unit";
     let diagnosticSignal: AbortSignal | undefined;
-    await diagnose({ vin: "CANHELMICE0000001", dtcs: [], notes: "", pids: "", dvi: "" }, async (_input, init) => {
-      diagnosticSignal = init?.signal ?? undefined;
-      throw new Error("stop");
-    });
+    await expect(
+      diagnose({ vin: "CANHELMICE0000001", dtcs: [], notes: "", pids: "", dvi: "" }, async (_input, init) => {
+        diagnosticSignal = init?.signal ?? undefined;
+        throw new Error("stop");
+      }),
+    ).rejects.toMatchObject({ code: "grok-unavailable", status: 503 });
     expect(diagnosticSignal).toBeInstanceOf(AbortSignal);
     delete process.env.XAI_API_KEY;
 
@@ -366,12 +371,20 @@ describe("QA remediation", () => {
   });
 
   it("L3 caps in-memory audit, snapshot, job, and email stores", async () => {
-    for (let index = 0; index < 205; index += 1) {
-      await sendEmail({ to: "tech@example.com", subject: "n", text: String(index) });
-      saveSnapshot({ vehicleId: "ice-sedan", pids: [], note: String(index) });
+    process.env.CANHELM_MAIL_WEBHOOK = "https://mail.canhelm.test/hooks/outbound";
+    const originalFetch = global.fetch;
+    global.fetch = (async () => new Response("{}", { status: 202 })) as typeof fetch;
+    try {
+      for (let index = 0; index < 205; index += 1) {
+        await sendEmail({ to: "tech@example.com", subject: "n", text: String(index) });
+        saveSnapshot({ vehicleId: "ice-sedan", pids: [], note: String(index) });
+      }
+      expect(readOutbox()).toHaveLength(200);
+      expect(listSnapshots()).toHaveLength(200);
+    } finally {
+      global.fetch = originalFetch;
+      delete process.env.CANHELM_MAIL_WEBHOOK;
     }
-    expect(readOutbox()).toHaveLength(200);
-    expect(listSnapshots()).toHaveLength(200);
     for (let index = 0; index < 201; index += 1) {
       await enqueue("vehicle-scan", { vehicleId: "ice-sedan" });
     }
