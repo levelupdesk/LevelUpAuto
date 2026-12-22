@@ -4,6 +4,7 @@ import { readOnlyScan } from "@/lib/simulator/respond";
 import { vehicleById } from "@/lib/simulator/vehicles";
 import { sendEmail } from "@/server/email";
 import { AppError } from "@/server/errors";
+import { assertProcessStore } from "@/server/store";
 
 export type JobStatus = "queued" | "running" | "succeeded" | "failed";
 
@@ -21,6 +22,7 @@ const jobs: Job[] = [];
 let counter = 0;
 
 export async function enqueue(kind: Job["kind"], payload: Record<string, unknown>): Promise<Job> {
+  assertProcessStore();
   counter += 1;
   const job: Job = { id: `job-${counter}`, kind, status: "queued", history: ["queued"] };
   jobs.push(job);
@@ -66,6 +68,7 @@ async function processJob(job: Job, payload: Record<string, unknown>): Promise<v
 }
 
 export function getJob(id: string): Job | undefined {
+  assertProcessStore();
   return jobs.find((job) => job.id === id);
 }
 

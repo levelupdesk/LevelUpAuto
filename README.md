@@ -4,7 +4,7 @@ pnpm + TypeScript monorepo with two products, plus a separate CanHelm app:
 
 - **LevelUpAuto**: auto repair shop website and Expo mobile companion app.
 - **Alset**: multi-sided Tesla owner platform.
-- **CanHelm** (`apps/canhelm`): tablet diagnostic workbench. It has its own `package.json` and npm lockfile and is not part of the pnpm workspace. Install and build it from `apps/canhelm`. Vercel Root Directory is `apps/canhelm`.
+- **CanHelm** (`apps/canhelm`): tablet diagnostic workbench. It has its own `package.json` and npm lockfile and is not part of the pnpm workspace. Install and build it from `apps/canhelm`. Vercel Root Directory is `apps/canhelm`. Isolation rationale, upgrade cadence, and Node engines (`>=20.9.0` vs the workspace Node 24 README preference) are in [`apps/canhelm/docs/WORKSPACE.md`](apps/canhelm/docs/WORKSPACE.md).
 
 | Artifact | Path | What it is |
 |---|---|---|
@@ -16,7 +16,7 @@ pnpm + TypeScript monorepo with two products, plus a separate CanHelm app:
 
 ## Quick start
 
-Requires Node 24 and pnpm (npm and yarn are blocked by `preinstall`).
+Requires pnpm (npm and yarn are blocked by `preinstall`). Node 24 is the workspace preference; `preinstall` does not enforce a Node version. GitHub CI currently uses Node 22 on most jobs and Node 24 on Test. CanHelm keeps `engines.node: ">=20.9.0"` and installs with npm from `apps/canhelm`.
 
 ```bash
 pnpm install

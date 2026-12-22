@@ -3,6 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { matchesMagic, planUpload, type UploadIntent } from "@/lib/uploads/policy";
 import { AppError } from "@/server/errors";
 import { permitSecret } from "@/server/secret";
+import { assertProcessStore } from "@/server/store";
 
 interface Grant extends UploadIntent {
   exp: number;
@@ -31,6 +32,7 @@ export function createUploadGrant(intent: UploadIntent, now = Date.now()): {
   expiresAt: string;
   jsonPost: false;
 } {
+  assertProcessStore();
   const plan = planUpload(intent);
   const exp = now + 10 * 60 * 1000;
   const jti = randomBytes(16).toString("hex");
@@ -88,6 +90,7 @@ export function consumeUploadJti(jti: string, exp: number, now = Date.now()): vo
 }
 
 export function saveVerifiedUpload(grant: Grant, bytes: Uint8Array, contentType: string): { id: string } {
+  assertProcessStore();
   if (contentType.includes("application/json")) {
     throw new AppError("json-not-allowed", "Direct uploads are raw bytes, not JSON.", 415);
   }

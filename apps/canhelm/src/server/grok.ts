@@ -87,15 +87,14 @@ export async function diagnose(input: DiagnosticInput, fetchImpl: typeof fetch =
       signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) {
-      const fallback = offlineDiagnose(input);
-      fallback.warnings.unshift("Live model unavailable. Showing the offline read-only plan.");
-      return fallback;
+      throw new AppError("grok-unavailable", "Live Grok diagnostic request failed.", 503);
     }
     const payload: unknown = await response.json();
     return sanitizeModelReport(extractResponseText(payload), isolation, "grok");
-  } catch {
-    const fallback = offlineDiagnose(input);
-    fallback.warnings.unshift("Live model unavailable. Showing the offline read-only plan.");
-    return fallback;
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+    throw new AppError("grok-unavailable", "Live Grok diagnostic request failed.", 503);
   }
 }

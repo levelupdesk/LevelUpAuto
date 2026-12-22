@@ -1,4 +1,5 @@
 import "server-only";
+import { AppError } from "@/server/errors";
 
 export interface SessionSnapshot {
   id: string;
@@ -8,15 +9,32 @@ export interface SessionSnapshot {
   note: string;
 }
 
+export type DatabaseStatus = "unconfigured" | "unwired";
+
 const MAX_SNAPSHOTS = 200;
 const snapshots: SessionSnapshot[] = [];
 let counter = 0;
 
-export function databaseStatus(): "unconfigured" | "configured" {
-  return process.env.DATABASE_URL ? "configured" : "unconfigured";
+export function databaseStatus(): DatabaseStatus {
+  return process.env.DATABASE_URL ? "unwired" : "unconfigured";
+}
+
+export function persistenceMode(): "memory" {
+  return "memory";
+}
+
+export function assertProcessStore(): void {
+  if (process.env.DATABASE_URL) {
+    throw new AppError(
+      "database-unwired",
+      "DATABASE_URL is set, but CanHelm has no schema or driver. Persistence stays fail-closed until that wiring lands.",
+      503,
+    );
+  }
 }
 
 export function saveSnapshot(input: Omit<SessionSnapshot, "id" | "savedAt">): SessionSnapshot {
+  assertProcessStore();
   counter += 1;
   const snapshot: SessionSnapshot = {
     ...input,
@@ -32,6 +50,7 @@ export function saveSnapshot(input: Omit<SessionSnapshot, "id" | "savedAt">): Se
 }
 
 export function listSnapshots(): SessionSnapshot[] {
+  assertProcessStore();
   return [...snapshots];
 }
 

@@ -41,11 +41,13 @@ describe("Stripe test mode", () => {
 
   it("reports health without a database or stripe secret", async () => {
     const response = await health();
-    const body = (await response.json()) as { status: string; checks: { database: string; stripe: string; ai: string } };
+    const body = (await response.json()) as { status: string; checks: { database: string; stripe: string; ai: string; email: string; store: string } };
     expect(response.status).toBe(200);
     expect(body.status).toBe("ok");
     expect(body.checks.database).toBe("unconfigured");
     expect(body.checks.stripe).toBe("unconfigured");
     expect(body.checks.ai).toBe("offline-fallback");
+    expect(body.checks.email).toBe("unconfigured");
+    expect(body.checks.store).toBe("memory");
   });
 });

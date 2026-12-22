@@ -60,14 +60,19 @@ describe("prompt-injection isolation", () => {
   it("does not echo the API key when the live call fails", async () => {
     const previous = process.env.XAI_API_KEY;
     process.env.XAI_API_KEY = "xai-unit-secret";
-    const report = await diagnose(
-      { vin: "CANHELMICE0000001", dtcs: ["P0420"], notes: "", pids: "", dvi: "" },
-      async () => {
-        throw new Error("network down xai-unit-secret");
-      },
-    );
-    expect(JSON.stringify(report)).not.toContain("xai-unit-secret");
-    expect(report.source).toBe("offline");
+    try {
+      await diagnose(
+        { vin: "CANHELMICE0000001", dtcs: ["P0420"], notes: "", pids: "", dvi: "" },
+        async () => {
+          throw new Error("network down xai-unit-secret");
+        },
+      );
+      throw new Error("expected live Grok failure to stay fail-closed");
+    } catch (error) {
+      expect(error).toMatchObject({ code: "grok-unavailable", status: 503 });
+      expect(JSON.stringify(error)).not.toContain("xai-unit-secret");
+      expect(error instanceof Error ? error.message : "").not.toContain("xai-unit-secret");
+    }
     const text = extractResponseText({
       output: [{ content: [{ text: "{\"summary\":\"ok\",\"likelyCauses\":[],\"tests\":[],\"warnings\":[]}" }] }],
     });
