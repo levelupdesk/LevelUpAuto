@@ -34,6 +34,7 @@ See [`.env.example`](.env.example). Do not commit real secrets.
 
 ## More docs
 
-- [`replit.md`](replit.md): full architecture, API routes, and product notes.
-- [`PUBLISHING.md`](PUBLISHING.md): publishing and mobile build notes. The **EAS Mobile Build** workflow needs an `EXPO_TOKEN` secret; it is currently not set, so that job fails on purpose until the owner decides.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md): full architecture, API routes, and product notes.
+- [`PUBLISHING.md`](PUBLISHING.md): publishing and mobile build notes. The **EAS Mobile Build** workflow builds `artifacts/levelupauto-mobile` and runs only on manual dispatch. Set the GitHub Actions variable `ENABLE_EAS_BUILD` to `true` and store the `EXPO_TOKEN` secret before dispatching a build. If the variable is unset or not `true`, the EAS jobs skip. If the variable is `true` and `EXPO_TOKEN` is empty, the gate fails with `EXPO_TOKEN is not set`.
+- [`docs/VERCEL_MAPPING.md`](docs/VERCEL_MAPPING.md): Vercel project mapping dry-run plan. No live Vercel changes have been made.
 - [`SECURITY.md`](SECURITY.md): security policy.

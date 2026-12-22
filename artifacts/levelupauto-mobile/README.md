@@ -73,7 +73,8 @@ Android Play submission stays manual. `eas.json` still points at `./google-play-
 GitHub Actions:
 
 - Pull requests run lint and typecheck (`.github/workflows/ci.yml`).
-- A push to `main` that touches this app lints, typechecks, then runs an EAS production build for iOS and Android.
+- `.github/workflows/eas-build.yml` builds this app (`artifacts/levelupauto-mobile`), not `apps/canhelm`. It runs only on `workflow_dispatch`.
+- EAS builds and TestFlight uploads run only when the repository variable `ENABLE_EAS_BUILD` is `true`. If that variable is unset, the EAS jobs skip. If it is `true` and `EXPO_TOKEN` is empty, the gate fails with `EXPO_TOKEN is not set`.
 - The production iOS build is uploaded to TestFlight with `eas submit`. That upload does not submit the version for App Review.
 - App Store release stays manual in App Store Connect.
 - `workflow_dispatch` can build `development`, `preview`, or `production`. Only the production profile is uploaded to TestFlight.
